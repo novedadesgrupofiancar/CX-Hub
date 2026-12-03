@@ -8,17 +8,18 @@ Lo más nuevo va arriba en cada sección. Fechas en formato AAAA-MM-DD.
 
 ## Estado actual
 
-- **Versión publicada:** 1.20.3 (2026-11-27)
+- **Versión publicada:** 1.20.4 (2026-12-03)
 - **Secciones activas:** Inicio, Tareas de la semana, Dashboard, Productos y Modelos, Taller y Postventa, Recalls activos, Guiones,
   Escalamientos, Sucursales, Internos, Procedimientos, Cambios recientes, Buscar (buscador de la home).
 - **Secciones sin construir (gris en el menú):** Promociones, Agendamientos, FAQ, CRM y Tipificaciones.
-- **Backend:** Apps Script único "CX-Hub Backend" (reclamos + contenidos + internos + procedimientos + recalls), deployment @16.
+- **Backend:** Apps Script único "CX-Hub Backend" (reclamos + contenidos + internos + procedimientos + recalls), deployment @17.
   Dashboard: Apps Script propio (cuenta novedades), deployment @3; valida la clave contra el Hub y lee los mails de 3CX.
 
 ---
 
 ## Decisiones (y por qué)
 
+- **2026-12-03 — Escalamientos: Gestoría Chevrolet** le llega a Carla Lettier, Patricia Espino y Fabiana De Los Reyes (ya no a la encargada de gestoría ni a l.gonzalez). Las otras gestorías siguen igual. Jimena y el coordinador en copia, como siempre.
 - **2026-11-27 — Escalamientos: Garantías** le llega a Mariana Alonso, con copia al gerente de asistencia técnica y repuestos (además de Jimena y el coordinador, como todos). Red de talleres sigue igual. El backend acepta `cc` propio por área.
 - **2026-11-26 — Escalamientos: Repuestos.** Área única para todas las sucursales (como Atención al cliente), en Postventa. Le llega al encargado de Repuestos y al gerente de asistencia técnica y repuestos, más Jimena y el coordinador (mails solo en el backend).
 - **2026-11-20 — Tareas de la semana (panel del equipo).** Sección nueva que el admin actualiza semana a semana (hoja "Tareas"): título, qué hacer, días y quién (por día si hace falta), link opcional. El Inicio muestra "Tareas de hoy". Arrancó con Campaña Chevrolet y Campaña Marcas (todos los días, todo el equipo) y Campaña JAC Camiones (miércoles, jueves y viernes, con dupla por día). Se sacó de Importante hoy el aviso "Campañas de service activas".
@@ -100,6 +101,7 @@ Lo más nuevo va arriba en cada sección. Fechas en formato AAAA-MM-DD.
 
 ## Historial de versiones
 
+- **1.20.4 (2026-12-03)** — Escalamientos: Gestoría Chevrolet pasa a las tres gestoras de Chevrolet (backend @17).
 - **1.20.3 (2026-11-27)** — Escalamientos: Garantías pasa a Mariana Alonso con copia al gerente de asistencia técnica (cc por área en el backend, @16).
 - **1.20.2 (2026-11-26)** — Escalamientos: área Repuestos (una sola para todas las sucursales), backend @15.
 - **1.20.1 (2026-11-25)** — Taller y Postventa: tarifario de JAC Auto agregado.

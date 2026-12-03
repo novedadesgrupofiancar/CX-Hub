@@ -45,7 +45,7 @@ const AREAS = [
 
   { id: 'gestoria-rondeau',   grupo: 'Gestoría', nombre: 'Gestoría Rondeau',        responsable: 'Gestoría' },
   { id: 'gestoria-carrasco',  grupo: 'Gestoría', nombre: 'Gestoría Carrasco',       responsable: 'Gestoría' },
-  { id: 'gestoria-chevrolet', grupo: 'Gestoría', nombre: 'Gestoría Chevrolet',      responsable: 'Gestoría' },
+  { id: 'gestoria-chevrolet', grupo: 'Gestoría', nombre: 'Gestoría Chevrolet',      responsable: 'Carla Lettier, Patricia Espino y Fabiana De Los Reyes' },
   { id: 'gestoria-shopping',  grupo: 'Gestoría', nombre: 'Gestoría Shopping de Autos', responsable: 'Gestoría' },
 
   { id: 'atencion-cliente',   grupo: 'Otros',    nombre: 'Atención al cliente',     responsable: 'Coordinación del Contact Center' }
