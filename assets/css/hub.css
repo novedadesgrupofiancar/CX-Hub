@@ -498,10 +498,14 @@ a.resolve:hover{border-color:var(--blue);}
 
 /* --- Talleres del interior --- */
 .ts-interior{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+/* Fichas técnicas + talleres del interior + chapa y pintura (una columna en celular) */
+.row.cols-2.ts-enlaces{grid-template-columns:1fr 1.6fr;align-items:start;margin-bottom:16px;}
+.ts-columna{display:flex;flex-direction:column;gap:16px;}
 
 @media (max-width:900px){
   .row.cols-2{grid-template-columns:1fr;}
   .ts-gerencia,.ts-interior{grid-template-columns:1fr;}
+  .row.cols-2.ts-enlaces{grid-template-columns:1fr;}
 }
 
 /* =========================================================
