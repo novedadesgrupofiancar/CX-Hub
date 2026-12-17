@@ -51,7 +51,7 @@ function avisoIN(tipo, html){
 async function cargarIN(){
   try {
     const copia = JSON.parse(localStorage.getItem(IN_CACHE) || 'null');
-    if (copia){ sucursalesIN = copia; elegirInicialIN(); renderIN(); }
+    if (copia && !sinGuardarIN){ sucursalesIN = copia; edicionIN = null; elegirInicialIN(); renderIN(); }
   } catch(e){}
   try {
     const r = await fetch(HUB.api + '?action=internos&t=' + Date.now());
@@ -60,7 +60,8 @@ async function cargarIN(){
     sucursalesIN = res.datos.sucursales;
     try { localStorage.setItem(IN_CACHE, JSON.stringify(sucursalesIN)); } catch(e){}
     elegirInicialIN();
-    if (!sinGuardarIN) renderIN();
+    // La copia en edición se rearma con lo que vino del servidor (si no, quedaba la copia vieja en pantalla)
+    if (!sinGuardarIN){ edicionIN = null; renderIN(); }
   } catch(e){
     if (!sucursalesIN.length) document.getElementById('inLista').innerHTML = '<div class="in-vacio">No se pudo cargar. Probá recargar la página.</div>';
   }
@@ -248,11 +249,16 @@ async function guardarIN(){
     avisoIN('mal', '⚠️ No se guardó: ' + escaparHTML(res.error || 'error') );
     return;
   }
+  // Lo guardado pasa a ser la copia local, así la pantalla y el cache muestran lo nuevo ya mismo
+  const guardada = edicionIN;
+  const i = sucursalesIN.findIndex(x => x.id === guardada.id);
+  if (i >= 0) sucursalesIN[i] = guardada;
+  try { localStorage.setItem(IN_CACHE, JSON.stringify(sucursalesIN)); } catch(e){}
   sinGuardarIN = false;
   edicionIN = null;
-  avisoIN('ok', '✓ Guardado. Ya lo ve todo el equipo.');
-  await cargarIN();
   renderIN();
+  avisoIN('ok', '✓ Guardado. Ya lo ve todo el equipo.');
+  cargarIN();
 }
 
 window.addEventListener('beforeunload', e => { if (sinGuardarIN){ e.preventDefault(); e.returnValue = ''; } });

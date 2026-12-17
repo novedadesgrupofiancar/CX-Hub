@@ -8,11 +8,11 @@ Lo más nuevo va arriba en cada sección. Fechas en formato AAAA-MM-DD.
 
 ## Estado actual
 
-- **Versión publicada:** 1.20.6 (2026-12-17)
+- **Versión publicada:** 1.20.7 (2026-12-17)
 - **Secciones activas:** Inicio, Tareas de la semana, Dashboard, Productos y Modelos, Taller y Postventa, Recalls activos, Guiones,
   Escalamientos, Sucursales, Internos, Procedimientos, Cambios recientes, Buscar (buscador de la home).
 - **Secciones sin construir (gris en el menú):** Promociones, Agendamientos, FAQ, CRM y Tipificaciones.
-- **Backend:** Apps Script único "CX-Hub Backend" (reclamos + contenidos + internos + procedimientos + recalls), deployment @17.
+- **Backend:** Apps Script único "CX-Hub Backend" (reclamos + contenidos + internos + procedimientos + recalls), deployment @18.
   Dashboard: Apps Script propio (cuenta novedades), deployment @3; valida la clave contra el Hub y lee los mails de 3CX.
 
 ---
@@ -102,6 +102,7 @@ Lo más nuevo va arriba en cada sección. Fechas en formato AAAA-MM-DD.
 
 ## Historial de versiones
 
+- **1.20.7 (2026-12-17)** — Internos (admin): arreglo. En modo admin la tabla se armaba con la copia del navegador (localStorage) y, cuando llegaban los datos del servidor, no se reemplazaba: después de guardar o al recargar se veían datos viejos aunque el servidor tuviera los nuevos. Ahora se rearma con lo del servidor y lo guardado se ve al instante. Backend @18: al guardar internos se vuelve a armar el cache con lo nuevo (antes solo se borraba).
 - **1.20.6 (2026-12-17)** — Internos (admin): arreglo. Al tipear la primera letra en un campo se redibujaba la tabla, el cursor se salía y se perdía el resto (se guardaba solo esa letra). Ahora solo se redibuja al cambiar días, "¿se da el celular?", agregar o quitar.
 - **1.20.5 (2026-12-11)** — Taller: tarjeta "Talleres de chapa y pintura" (JAC Auto, JAC Camiones, Geely y Lynk & Co); la fila de enlaces pasa a una columna en celular.
 - **1.20.4 (2026-12-03)** — Escalamientos: Gestoría Chevrolet pasa a las tres gestoras de Chevrolet (backend @17).
