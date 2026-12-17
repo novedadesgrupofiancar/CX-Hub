@@ -1182,3 +1182,15 @@ body.tr-modo-admin .tr-card .tr-cab{padding-right:38px;}
 .tr-home-item b{font-size:13.5px;}
 .tr-home-item span{font-size:12px;color:var(--sub);}
 .tr-home-item:hover{background:var(--blue-light);}
+
+/* =========================================================
+   MODO ADMIN — mientras no llegan los datos frescos del servidor no se puede editar (v1.21.0)
+   Los botones de editar/nuevo llevan data-editar. Lo prende datosAdminListos() de hub.js.
+   ========================================================= */
+body.admin-cargando [data-editar]{opacity:.4;pointer-events:none;}
+body.admin-cargando::after{
+  content:'⏳ Trayendo los datos actualizados para editar…';
+  position:fixed;right:18px;bottom:18px;z-index:60;
+  background:var(--navy);color:#fff;font-size:13px;font-weight:600;
+  padding:10px 14px;border-radius:9px;box-shadow:0 6px 18px rgba(15,27,61,.25);
+}

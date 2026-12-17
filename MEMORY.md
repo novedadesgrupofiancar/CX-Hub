@@ -8,17 +8,18 @@ Lo más nuevo va arriba en cada sección. Fechas en formato AAAA-MM-DD.
 
 ## Estado actual
 
-- **Versión publicada:** 1.20.7 (2026-12-17)
+- **Versión publicada:** 1.21.0 (2026-12-17)
 - **Secciones activas:** Inicio, Tareas de la semana, Dashboard, Productos y Modelos, Taller y Postventa, Recalls activos, Guiones,
   Escalamientos, Sucursales, Internos, Procedimientos, Cambios recientes, Buscar (buscador de la home).
 - **Secciones sin construir (gris en el menú):** Promociones, Agendamientos, FAQ, CRM y Tipificaciones.
-- **Backend:** Apps Script único "CX-Hub Backend" (reclamos + contenidos + internos + procedimientos + recalls), deployment @18.
+- **Backend:** Apps Script único "CX-Hub Backend" (reclamos + contenidos + internos + procedimientos + recalls), deployment @19.
   Dashboard: Apps Script propio (cuenta novedades), deployment @3; valida la clave contra el Hub y lee los mails de 3CX.
 
 ---
 
 ## Decisiones (y por qué)
 
+- **2026-12-17 — Edición admin robusta y uniforme** (pedido del usuario tras dos fallas en Internos): 4 reglas comunes en las 5 secciones editables (datos frescos, base contra pisarse, nada se redibuja mientras se edita, rearmar con lo del servidor) + prueba automática `pruebas/probar-admin.mjs` obligatoria antes de publicar. El usuario quiere todo uniforme: nada de arreglar unos casos sí y otros no.
 - **2026-12-11 — Taller: talleres de chapa y pintura** en una tarjeta abajo de "Talleres en el interior", con los mismos links de JAC Auto y JAC Camiones (en sus sitios están ambos) y el de Geely/Lynk & Co (geely.com.uy/talleres-de-chapa-y-pintura). Solo links: la planilla de la red no se carga en el Hub.
 - **2026-12-03 — Escalamientos: Gestoría Chevrolet** le llega a Carla Lettier, Patricia Espino y Fabiana De Los Reyes (ya no a la encargada de gestoría ni a l.gonzalez). Las otras gestorías siguen igual. Jimena y el coordinador en copia, como siempre.
 - **2026-11-27 — Escalamientos: Garantías** le llega a Mariana Alonso, con copia al gerente de asistencia técnica y repuestos (además de Jimena y el coordinador, como todos). Red de talleres sigue igual. El backend acepta `cc` propio por área.
@@ -102,6 +103,7 @@ Lo más nuevo va arriba en cada sección. Fechas en formato AAAA-MM-DD.
 
 ## Historial de versiones
 
+- **1.21.0 (2026-12-17)** — Modo admin: reglas comunes de edición en Internos, Tareas, Recalls, Procedimientos y Cambios recientes (hub.js + Edicion.js, backend @19): se edita solo con datos frescos, control de base (CONFLICTO), sin redibujar al editar (Internos con delegación; borrar en dos toques sin redibujar), respuesta fresco. Prueba automática pruebas/probar-admin.mjs (91 controles, en ensayo).
 - **1.20.7 (2026-12-17)** — Internos (admin): arreglo. En modo admin la tabla se armaba con la copia del navegador (localStorage) y, cuando llegaban los datos del servidor, no se reemplazaba: después de guardar o al recargar se veían datos viejos aunque el servidor tuviera los nuevos. Ahora se rearma con lo del servidor y lo guardado se ve al instante. Backend @18: al guardar internos se vuelve a armar el cache con lo nuevo (antes solo se borraba).
 - **1.20.6 (2026-12-17)** — Internos (admin): arreglo. Al tipear la primera letra en un campo se redibujaba la tabla, el cursor se salía y se perdía el resto (se guardaba solo esa letra). Ahora solo se redibuja al cambiar días, "¿se da el celular?", agregar o quitar.
 - **1.20.5 (2026-12-11)** — Taller: tarjeta "Talleres de chapa y pintura" (JAC Auto, JAC Camiones, Geely y Lynk & Co); la fila de enlaces pasa a una columna en celular.

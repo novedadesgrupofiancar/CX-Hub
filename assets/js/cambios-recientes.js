@@ -17,6 +17,7 @@ let filtroCR = '';         // '' = todos · tipo de cambio · 'importante'
 let textoCR = '';
 let formContenido = 'cambio';
 let editandoId = '';
+let baseCR = null;         // cómo estaba el ítem al empezar a editar (se manda al guardar; ver reglas en hub.js)
 
 
 /* ========== Modo admin (tomarClaveDeURL, llamarAdmin y salirAdmin están en hub.js) ========== */
@@ -26,6 +27,7 @@ async function iniciarAdmin(clave){
   const res = await llamarAdmin('verificarClave').catch(() => ({ ok: false, error: 'Sin conexión' }));
   if (!res.ok){
     claveAdmin = '';
+    datosAdminListos(false);
     try { sessionStorage.removeItem(CLAVE_SESION); } catch(e){}
     avisoCR('mal', '🔐 No se pudo entrar en modo admin: ' + escaparHTML(String(res.error || 'clave incorrecta').replace(/\.$/, '')) + '.');
     return false;
@@ -36,9 +38,18 @@ async function iniciarAdmin(clave){
   return true;
 }
 
+/* Admin: siempre se edita con datos frescos del servidor (leerAdmin, sin cache) */
 async function recargarAdmin(){
-  const res = await llamarAdmin('listarAdmin').catch(() => null);
-  if (res && res.ok){ datosCR = res.datos; renderTodo(); }
+  const res = await leerAdmin('contenidos').catch(() => null);
+  if (res && res.ok) return ponerDatosCR(res.datos);
+  avisoCR('mal', '⚠️ No se pudieron traer los datos actualizados, así que no se puede editar. Recargá la página.');
+}
+
+/* Datos que vienen del servidor (al cargar o después de guardar/borrar) */
+function ponerDatosCR(datos){
+  datosCR = datos;
+  datosAdminListos(true);
+  renderTodo();
 }
 
 
@@ -119,8 +130,8 @@ function renderHistorial(){
     const editado = o.editado ? ' · editado' : '';
     const acciones = claveAdmin ? `
       <div class="cr-acc">
-        <button type="button" title="Editar" onclick="editarItem('${o.contenido}','${o.id}')">✏️</button>
-        <button type="button" title="Borrar" onclick="borrarItem('${o.contenido}','${o.id}')">🗑️</button>
+        <button type="button" title="Editar" data-editar onclick="editarItem('${o.contenido}','${o.id}')">✏️</button>
+        <button type="button" title="Borrar" data-editar onclick="borrarItem('${o.contenido}','${o.id}')">🗑️</button>
       </div>` : '';
     return `
       <div class="cr-item ${vigente ? '' : 'cr-vencido'}">
@@ -175,6 +186,7 @@ function elegirContenido(c){
 
 function limpiarForm(){
   editandoId = '';
+  baseCR = null;
   const f = document.getElementById('crForm');
   f.reset();
   f.elements.vence.value = fechaMasDias(DIAS_VIGENCIA_DEFECTO);
@@ -192,12 +204,15 @@ function alternarSinVence(chk){
   if (!chk.checked && !f.elements.vence.value) f.elements.vence.value = fechaMasDias(DIAS_VIGENCIA_DEFECTO);
 }
 
+/* El formulario es fijo en la página (no se redibuja nunca): lo escrito queda ahí hasta guardar */
 function editarItem(contenido, id){
+  if (!puedeEditar()) return;
   const lista = contenido === 'cambio' ? datosCR.cambios : datosCR.importantes;
   const o = lista.find(x => x.id === id);
   if (!o) return;
   elegirContenido(contenido);
   editandoId = id;
+  baseCR = copiaDe(o);
   const f = document.getElementById('crForm');
   f.elements.titulo.value = o.titulo;
   f.elements.texto.value = o.texto;
@@ -217,9 +232,11 @@ async function guardarForm(ev){
   ev.preventDefault();
   const f = ev.target;
   const sinVence = f.elements.sinVence.checked;
+  if (!puedeEditar()) return;
   const datos = {
     contenido: formContenido,
     id: editandoId || undefined,
+    base: editandoId ? baseCR : undefined,
     titulo: f.elements.titulo.value.trim(),
     texto: f.elements.texto.value.trim(),
     vence: sinVence ? '' : f.elements.vence.value
@@ -233,27 +250,27 @@ async function guardarForm(ev){
   const btn = document.getElementById('crGuardar');
   btn.disabled = true;
   try {
-    const res = await llamarAdmin('guardar', datos);
-    if (!res.ok) throw new Error(res.error);
-    avisoCR('ok', editandoId ? '✓ Cambios guardados.' : '✓ Publicado. Ya lo ve todo el equipo.');
-    limpiarForm();
-    await recargarAdmin();
-  } catch(e){
-    avisoCR('mal', '⚠️ No se pudo guardar: ' + escaparHTML(e.message));
+    const res = await llamarAdmin('guardar', datos).catch(() => ({ ok: false, error: 'Sin conexión' }));
+    if (!res.ok) return avisoCR('mal', errorAdmin(res));
+    const editando = !!editandoId;
+    if (!res.datos.ensayo) limpiarForm();
+    ponerDatosCR(res.datos.fresco);
+    avisoCR('ok', res.datos.ensayo ? '✓ Ensayo: todo bien (no se guardó nada).' : editando ? '✓ Cambios guardados.' : '✓ Publicado. Ya lo ve todo el equipo.');
   } finally {
     btn.disabled = false;
   }
 }
 
 async function borrarItem(contenido, id){
+  if (!puedeEditar()) return;
   const lista = contenido === 'cambio' ? datosCR.cambios : datosCR.importantes;
   const o = lista.find(x => x.id === id);
   if (!o || !confirm('¿Borrar "' + o.titulo + '"? Deja de verse en el Hub.')) return;
-  const res = await llamarAdmin('borrar', { contenido: contenido, id: id }).catch(e => ({ ok: false, error: e.message }));
-  if (!res.ok) return avisoCR('mal', '⚠️ No se pudo borrar: ' + escaparHTML(res.error));
-  if (editandoId === id) limpiarForm();
-  avisoCR('ok', '✓ Borrado.');
-  await recargarAdmin();
+  const res = await llamarAdmin('borrar', { contenido: contenido, id: id, base: copiaDe(o) }).catch(() => ({ ok: false, error: 'Sin conexión' }));
+  if (!res.ok) return avisoCR('mal', errorAdmin(res, 'borró'));
+  if (editandoId === id && !res.datos.ensayo) limpiarForm();
+  ponerDatosCR(res.datos.fresco);
+  avisoCR('ok', res.datos.ensayo ? '✓ Ensayo: todo bien (no se borró nada).' : '✓ Borrado.');
 }
 
 
@@ -263,6 +280,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const clave = tomarClaveDeURL();
   document.getElementById('crForm').addEventListener('submit', guardarForm);
 
+  if (clave) datosAdminListos(false);
   if (clave && await iniciarAdmin(clave)){
     await recargarAdmin();
     return;

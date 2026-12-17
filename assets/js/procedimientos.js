@@ -39,7 +39,8 @@ let fichasPR = [];
 let filtroPR = '';
 let textoPR = '';
 let abiertaPR = '';        // id de la ficha abierta
-let editandoPR = null;     // copia de la ficha en edición (admin)
+let editandoPR = null;     // borrador (admin): la ficha que se está editando. Cada cambio se anota acá
+let basePR = null;         // cómo estaba esa ficha al empezar a editar (se manda al guardar)
 let sinGuardarPR = false;
 let borrarPendientePR = '';
 
@@ -68,25 +69,34 @@ function guardarCachePR(){
   try { localStorage.setItem(PR_CACHE, JSON.stringify(fichasPR.filter(f => f.bloque !== 'coordinacion'))); } catch(e){}
 }
 
+/* Equipo: primero la copia del navegador (rápido) y después la del servidor.
+   Admin: la copia del navegador solo se MUESTRA; para editar se espera la del servidor (leerAdmin),
+   que además trae las fichas de coordinación (esas nunca se guardan en el navegador). */
 async function cargarPR(){
   try {
     const guardado = JSON.parse(localStorage.getItem(PR_CACHE) || 'null');
     if (guardado && guardado.length){ fichasPR = guardado; renderPR(); }
   } catch(e){}
   try {
-    const res = await (await fetch(HUB.api + '?action=procedimientos&t=' + Date.now())).json();
+    const res = claveAdmin
+      ? await leerAdmin('procedimientos')
+      : await (await fetch(HUB.api + '?action=procedimientos&t=' + Date.now())).json();
     if (!res.ok) throw new Error(res.error || 'error');
-    fichasPR = res.datos.fichas || [];
-    guardarCachePR();
-    if (claveAdmin){                       // admin: suma las fichas de coordinación (no se guardan en el navegador)
-      const todo = await llamarAdmin('procedimientosAdmin').catch(() => null);
-      if (todo && todo.ok) fichasPR = todo.datos.fichas || fichasPR;
-    }
-    if (!editandoPR) renderPR();
+    ponerDatosPR(res.datos.fichas);
   } catch(e){
     if (!fichasPR.length) document.getElementById('prLista').innerHTML =
       '<div class="in-vacio">No se pudieron cargar los procedimientos. Revisá la conexión y recargá la página.</div>';
+    if (claveAdmin) avisoPR('mal', '⚠️ No se pudieron traer los datos actualizados, así que no se puede editar. Recargá la página.');
   }
+}
+
+/* Datos que vienen del servidor (al cargar o después de guardar/borrar): reemplazan todo y el borrador se descarta */
+function ponerDatosPR(fichas){
+  fichasPR = fichas || [];
+  guardarCachePR();
+  editandoPR = null; basePR = null; sinGuardarPR = false; borrarPendientePR = '';
+  if (claveAdmin) datosAdminListos(true);
+  renderPR();
 }
 
 
@@ -146,15 +156,14 @@ function fichaPR(f){
   const decir = listaPR(f.decir, ';');
   const fila = (k, v) => v ? `<div class="k">${k}</div><div class="v">${v}</div>` : '';
   const tags = t => listaPR(t, ',').map(x => `<span class="pr-tag">${escaparHTML(x)}</span>`).join('');
-  const borrando = borrarPendientePR === f.id;
 
   return `<div class="card pr-ficha" id="prFicha">
     <div class="pr-ficha-head">
       <h2>${escaparHTML(f.icono || '')} ${escaparHTML(f.titulo)}</h2>
       <div class="pr-ficha-acc">
         ${f.revisado ? `<span class="pr-rev">Revisado el ${fechaPR(f.revisado)}</span>` : ''}
-        <button type="button" class="pr-btn pr-solo-admin" onclick="editarPR('${f.id}')">✏️ Editar</button>
-        <button type="button" class="pr-btn borrar pr-solo-admin ${borrando ? 'seguro' : ''}" onclick="borrarPR('${f.id}')">${borrando ? '¿Seguro? Tocá de nuevo' : '🗑 Borrar'}</button>
+        <button type="button" class="pr-btn pr-solo-admin" data-editar onclick="editarPR('${f.id}')">✏️ Editar</button>
+        <button type="button" class="pr-btn borrar pr-solo-admin" data-editar onclick="borrarPR('${f.id}', this)">🗑 Borrar</button>
         <button type="button" class="pr-cerrar" onclick="abrirPR('${f.id}')" title="Cerrar">✕</button>
       </div>
     </div>
@@ -196,6 +205,7 @@ async function iniciarAdminPR(clave){
   const res = await llamarAdmin('verificarClave').catch(() => ({ ok: false, error: 'Sin conexión' }));
   if (!res.ok){
     claveAdmin = '';
+    datosAdminListos(false);
     try { sessionStorage.removeItem(CLAVE_SESION); } catch(e){}
     avisoPR('mal', '🔐 No se pudo entrar en modo admin: ' + escaparHTML(String(res.error || 'clave incorrecta').replace(/\.$/, '')) + '.');
     return;
@@ -204,16 +214,21 @@ async function iniciarAdminPR(clave){
   renderDocsPR();
 }
 
+/* Abrir el formulario: se dibuja UNA vez. Desde ahí, cada cambio solo se anota en el borrador (cambioPR). */
 function editarPR(id){
+  if (editandoPR || !puedeEditar()) return;
   const f = fichasPR.find(x => x.id === id);
   if (!f) return;
-  editandoPR = Object.assign({}, f);
+  editandoPR = copiaDe(f);
+  basePR = copiaDe(f);
   sinGuardarPR = false;
+  borrarPendientePR = '';
   renderPR();
 }
 
 function nuevaFichaPR(){
-  if (editandoPR) return;
+  if (editandoPR || !puedeEditar()) return;
+  basePR = null;
   const bloque = filtroPR || 'cliente';
   const ultimo = fichasPR.filter(f => f.bloque === bloque).reduce((m, f) => Math.max(m, +f.orden || 0), 0);
   editandoPR = { id: '', bloque: bloque, orden: String(ultimo + 10), icono: '📄', color: 'var(--blue)', titulo: '', resumen: '',
@@ -261,9 +276,10 @@ function edicionPR(){
   </div>`;
 }
 
+/* Cualquier cambio en el formulario: se anota en el borrador, sin redibujar */
 function cambioPR(ev){
   const c = ev.target.dataset && ev.target.dataset.c;
-  if (!c) return;
+  if (!c || !editandoPR) return;      // sin borrador: el formulario ya se cerró (eventos que llegan tarde)
   editandoPR[c] = ev.target.value;
   sinGuardarPR = true;
 }
@@ -273,43 +289,50 @@ async function guardarPR(){
   const btn = document.getElementById('prGuardar');
   btn.disabled = true;
   btn.textContent = 'Guardando…';
-  const res = await llamarAdmin('guardarProcedimiento', editandoPR).catch(() => ({ ok: false, error: 'Sin conexión' }));
+  const res = await llamarAdmin('guardarProcedimiento', Object.assign({}, editandoPR, { base: basePR }))
+    .catch(() => ({ ok: false, error: 'Sin conexión' }));
   if (!res.ok){
     btn.disabled = false;
     btn.textContent = 'Guardar';
-    avisoPR('mal', '⚠️ No se guardó: ' + escaparHTML(res.error || 'error') + '. Los cambios siguen en pantalla.');
+    avisoPR('mal', errorAdmin(res));
     return;
   }
-  const guardada = Object.assign({}, editandoPR, { id: res.datos.id, revisado: res.datos.revisado });
-  const i = fichasPR.findIndex(f => f.id === guardada.id);
-  if (i >= 0) fichasPR[i] = guardada; else fichasPR.push(guardada);
-  fichasPR.sort((a, b) => PR_BLOQUES.findIndex(x => x.id === a.bloque) - PR_BLOQUES.findIndex(x => x.id === b.bloque) || (+a.orden || 0) - (+b.orden || 0));
-  guardarCachePR();
-  editandoPR = null;
-  sinGuardarPR = false;
-  abiertaPR = guardada.id;
-  avisoPR('ok', guardada.bloque === 'coordinacion' ? '✓ Guardado. Es de coordinación: el equipo no lo ve.' : '✓ Guardado. Ya lo ve todo el equipo.');
-  renderPR();
+  const bloque = editandoPR.bloque;
+  abiertaPR = res.datos.id;
+  ponerDatosPR(res.datos.fresco.fichas);
+  avisoPR('ok', res.datos.ensayo ? '✓ Ensayo: todo bien (no se guardó nada).'
+    : bloque === 'coordinacion' ? '✓ Guardado. Es de coordinación: el equipo no lo ve.' : '✓ Guardado. Ya lo ve todo el equipo.');
 }
 
 function descartarPR(){
   if (editandoPR && !editandoPR.id) abiertaPR = '';
-  editandoPR = null;
+  editandoPR = null; basePR = null;
   sinGuardarPR = false;
   avisoPR('', '');
   renderPR();
 }
 
-async function borrarPR(id){
-  if (borrarPendientePR !== id){ borrarPendientePR = id; renderPR(); return; }
+/* Borrar pide dos toques: el primero solo cambia el texto del botón (no se redibuja nada) */
+async function borrarPR(id, btn){
+  if (!puedeEditar() || editandoPR) return;
+  if (borrarPendientePR !== id){
+    borrarPendientePR = id;
+    btn.classList.add('seguro');
+    btn.textContent = '¿Seguro? Tocá de nuevo';
+    return;
+  }
   borrarPendientePR = '';
-  const res = await llamarAdmin('borrarProcedimiento', { id: id }).catch(() => ({ ok: false, error: 'Sin conexión' }));
-  if (!res.ok){ avisoPR('mal', '⚠️ No se borró: ' + escaparHTML(res.error || 'error') + '.'); renderPR(); return; }
-  fichasPR = fichasPR.filter(f => f.id !== id);
-  guardarCachePR();
+  btn.disabled = true;
+  const f = fichasPR.find(x => x.id === id);
+  const res = await llamarAdmin('borrarProcedimiento', { id: id, base: f ? copiaDe(f) : null }).catch(() => ({ ok: false, error: 'Sin conexión' }));
+  if (!res.ok){
+    btn.disabled = false; btn.classList.remove('seguro'); btn.textContent = '🗑 Borrar';
+    avisoPR('mal', errorAdmin(res, 'borró'));
+    return;
+  }
   abiertaPR = '';
-  avisoPR('ok', '✓ Procedimiento borrado (queda guardado en la planilla, por las dudas).');
-  renderPR();
+  ponerDatosPR(res.datos.fresco.fichas);
+  avisoPR('ok', res.datos.ensayo ? '✓ Ensayo: todo bien (no se borró nada).' : '✓ Procedimiento borrado (queda guardado en la planilla, por las dudas).');
 }
 
 window.addEventListener('beforeunload', e => { if (sinGuardarPR){ e.preventDefault(); e.returnValue = ''; } });
@@ -321,7 +344,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderDocsPR();
   abiertaPR = new URLSearchParams(location.search).get('id') || '';
   const clave = tomarClaveDeURL();
-  if (clave) await iniciarAdminPR(clave);
+  if (clave){ datosAdminListos(false); await iniciarAdminPR(clave); }
   await cargarPR();
   const q = sinTildesPR(new URLSearchParams(location.search).get('q') || '').trim();
   const exacta = q && fichasPR.find(f => sinTildesPR(f.titulo) === q);

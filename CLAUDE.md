@@ -46,16 +46,27 @@ Las secciones leen la clave con `tomarClaveDeURL()` (nombre histórico) y el bod
 (`cr-modo-admin`, `in-modo-admin`, `pr-modo-admin`, `rc-modo-admin`, `tr-modo-admin`) que muestra/oculta `.xx-solo-admin` / `.xx-solo-equipo`.
 Sin clave todo es solo lectura.
 
+**Reglas de edición (iguales en las 5 secciones editables; no negociables).** Están en `hub.js` (front) y `Edicion.js` (backend):
+1. Se edita **solo con datos frescos del servidor** (`leerAdmin(que)`, sin cache). La copia de `localStorage` solo se muestra.
+   Mientras no llegan, `body.admin-cargando` apaga los botones con `data-editar` y `puedeEditar()` da false.
+2. Al empezar a editar se guarda una **base** (`copiaDe`). Cada guardado/borrado la manda; si la planilla ya no está igual,
+   el servidor no guarda y responde `codigo: 'CONFLICTO'` (nunca se pisa un cambio en silencio). Sin base → `PAGINA_VIEJA`.
+3. **Mientras se edita no se redibuja nada.** Cada cambio actualiza el borrador (variable) y solo el elemento tocado.
+   Redibujar el formulario o la tabla con `innerHTML` en un `oninput` hace perder el foco y lo tipeado (pasó en Internos, v1.20.6).
+4. Cada guardado/borrado devuelve `fresco` (la sección recién leída) y la página se rearma con eso (`ponerDatosXX`).
+`window.HUB_ENSAYO = true` hace que todo guardado vaya con `ensayo: true`: el servidor controla todo y no escribe (lo usa la prueba).
+
 **Backend (Google Apps Script "CX-Hub Backend", cuenta novedades)** — una sola URL en `HUB.api`:
 - `GET ?action=contenidos` → Cambios recientes / Importante hoy (público, cacheado 5 min).
 - `GET ?action=internos` → Internos (público, cacheado 5 min).
 - `GET ?action=procedimientos` → fichas de Procedimientos (público, cacheado 5 min). **Nunca** incluye el bloque `coordinacion`:
-  esas fichas solo salen con `POST action: procedimientosAdmin` + clave, y `procedimientos.js` no las guarda en `localStorage`.
+  esas fichas solo salen con `POST action: leerAdmin` (`que: procedimientos`) + clave, y `procedimientos.js` no las guarda en `localStorage`.
 - `GET ?action=recalls` → tarjetas de Recalls activos (público, cacheado 5 min).
 - `GET ?action=tareas` → Tareas de la semana (público, cacheado 5 min). `tareas.js` arma la página y el bloque "Tareas de hoy" del Inicio.
 - `POST` sin `action` → formulario de reclamos de Escalamientos (manda mails).
-- `POST` con `action` + `clave` → escritura admin (`verificarClave`, `listarAdmin`, `guardar`, `borrar`, `guardarInternos`,
-  `procedimientosAdmin`, `guardarProcedimiento`, `borrarProcedimiento`, `guardarRecall`, `borrarRecall`, `guardarTarea`, `borrarTarea`).
+- `POST` con `action` + `clave` → admin: `verificarClave`, `leerAdmin` (+ `datos.que`: internos, tareas, recalls, procedimientos,
+  contenidos), `guardar`, `borrar`, `guardarInternos`, `guardarProcedimiento`, `borrarProcedimiento`, `guardarRecall`, `borrarRecall`,
+  `guardarTarea`, `borrarTarea` (todos con `base` y respuesta `fresco`, ver reglas de edición). `listarAdmin` y `procedimientosAdmin` quedan por compatibilidad.
 - Datos en la planilla "Reclamos CX-Hub": hojas `Reclamos`, `Cambios recientes`, `Importante hoy`, `Internos`,
   `Internos - sucursales`, `Internos (historial)`, `Procedimientos`, `Recalls`, `Tareas`. Borrado lógico en contenidos, procedimientos, recalls y tareas; en internos, cada guardado copia
   la versión anterior al historial. La clave está en Propiedades del script (`CLAVE_ADMIN`), nunca en el código.
@@ -79,7 +90,17 @@ ambos `const MARCAS`: no se pueden cargar en la misma página con `<script>`.
 
 ## Probar
 
-No hay tests ni lint. Se prueba sirviendo la raíz del repo y mirándolo en el navegador (PC y 375px, consola sin errores):
+**Prueba automática obligatoria antes de publicar** si se tocó algo de admin, de `hub.js` o del backend
+(no escribe nada en la planilla: todo va en ensayo). Si da ✗, no se publica:
+
+```bash
+node pruebas/probar-admin.mjs "<ruta a CLAVE.txt>"
+```
+
+Controla las 4 reglas de edición en las 5 secciones (servidor y pantalla, con una copia vieja en el navegador y tipeo
+letra por letra) y que la vista del equipo cargue sin errores. Una sección editable nueva tiene que sumarse ahí.
+
+Además, se mira en el navegador sirviendo la raíz del repo (PC y 375px, consola sin errores):
 
 ```bash
 python -m http.server 8774

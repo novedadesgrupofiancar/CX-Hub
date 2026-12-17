@@ -22,7 +22,9 @@ const TR_DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const TR_NOMBRES = { L: 'Lunes', M: 'Martes', X: 'Miércoles', J: 'Jueves', V: 'Viernes', S: 'Sábado', D: 'Domingo' };
 
 let tareasTR = [];
-let editandoTR = null;
+let editandoTR = null;      // borrador (admin): la tarea que se está editando. Cada cambio se anota acá
+let baseTR = null;          // cómo estaba esa tarea al empezar a editar (se manda al guardar o borrar)
+let sinGuardarTR = false;
 let borrarPendienteTR = '';
 
 function hoyTR(){ return ['D', 'L', 'M', 'X', 'J', 'V', 'S'][new Date().getDay()]; }
@@ -75,20 +77,32 @@ function guardarCacheTR(){
 
 /* ========== Carga ========== */
 
+/* Equipo: primero la copia del navegador (rápido) y después la del servidor.
+   Admin: la copia del navegador solo se MUESTRA; para editar se espera la del servidor (leerAdmin). */
 async function cargarTR(pintar){
   try {
     const guardado = JSON.parse(localStorage.getItem(TR_CACHE) || 'null');
     if (guardado){ tareasTR = guardado; pintar(); }
   } catch(e){}
   try {
-    const res = await (await fetch(HUB.api + '?action=tareas&t=' + Date.now())).json();
+    const res = claveAdmin && pintar === renderTR      // el bloque del Inicio siempre usa la lectura pública
+      ? await leerAdmin('tareas')
+      : await (await fetch(HUB.api + '?action=tareas&t=' + Date.now())).json();
     if (!res.ok) throw new Error(res.error || 'error');
-    tareasTR = res.datos.tareas || [];
-    guardarCacheTR();
-    if (!editandoTR) pintar();
+    ponerDatosTR(res.datos.tareas, pintar);
   } catch(e){
     if (!tareasTR.length) pintar('error');
+    if (claveAdmin && pintar === renderTR) avisoTR('mal', '⚠️ No se pudieron traer los datos actualizados, así que no se puede editar. Recargá la página.');
   }
+}
+
+/* Datos que vienen del servidor (al cargar o después de guardar/borrar): reemplazan todo y el borrador se descarta */
+function ponerDatosTR(tareas, pintar){
+  tareasTR = tareas || [];
+  guardarCacheTR();
+  editandoTR = null; baseTR = null; sinGuardarTR = false; borrarPendienteTR = '';
+  if (claveAdmin && document.getElementById('trLista')) datosAdminListos(true);
+  (pintar || renderTR)();
 }
 
 
@@ -122,7 +136,7 @@ function tarjetaTR(t, i){
     <div class="tr-cab">
       <b class="tr-titulo">${e(t.titulo)}</b>
       <span class="tr-frec">${e(frecuenciaTR(dias))}</span>
-      <button type="button" class="tr-editar tr-solo-admin" title="Editar" onclick="editarTR('${e(t.id)}')">✏️</button>
+      <button type="button" class="tr-editar tr-solo-admin" data-editar title="Editar" onclick="editarTR('${e(t.id)}')">✏️</button>
     </div>
     ${t.texto ? `<p class="tr-texto">${e(t.texto)}</p>` : ''}
     ${quien}
@@ -139,10 +153,9 @@ function edicionTR(){
       <input data-quien="${d}" value="${e(q[d] || '')}" maxlength="80" placeholder="Quién (vacío = todo el equipo)">
     </div>`).join('');
   const borrar = t.id
-    ? `<button type="button" class="pr-btn borrar ${borrarPendienteTR === t.id ? 'seguro' : ''}" onclick="borrarTR('${e(t.id)}')">
-         ${borrarPendienteTR === t.id ? '¿Seguro? Tocá de nuevo para borrar' : 'Borrar'}</button>` : '';
+    ? `<button type="button" class="pr-btn borrar" id="trBorrar" onclick="borrarTR('${e(t.id)}')">Borrar</button>` : '';
   return `<div class="card tr-card tr-editando" id="trEdicion">
-    <div class="cr-form">
+    <div class="cr-form" oninput="cambioTR()" onchange="cambioTR()">
       <b class="rc-form-titulo">✏️ ${t.id ? 'Editar tarea' : 'Tarea nueva'}</b>
       <label><span class="ts-lbl">Título</span><input id="trTitulo" value="${e(t.titulo || '')}" maxlength="80" placeholder="Ej: Campaña Chevrolet"></label>
       <label><span class="ts-lbl">Qué hacer</span><textarea id="trTexto" rows="3" maxlength="400" placeholder="Ej: Llamar a los clientes del Excel y agendar en X-Taller">${e(t.texto || '')}</textarea></label>
@@ -180,6 +193,7 @@ async function iniciarAdminTR(clave){
   const res = await llamarAdmin('verificarClave').catch(() => ({ ok: false, error: 'Sin conexión' }));
   if (!res.ok){
     claveAdmin = '';
+    datosAdminListos(false);
     try { sessionStorage.removeItem(CLAVE_SESION); } catch(e){}
     avisoTR('mal', '🔐 No se pudo entrar en modo admin: ' + escaparHTML(String(res.error || 'clave incorrecta').replace(/\.$/, '')) + '.');
     return;
@@ -187,21 +201,31 @@ async function iniciarAdminTR(clave){
   document.body.classList.add('tr-modo-admin');
 }
 
+/* Abrir el formulario: se dibuja UNA vez. Desde ahí, cada cambio solo se anota en el borrador (cambioTR). */
 function editarTR(id){
-  if (editandoTR) return;
+  if (editandoTR || !puedeEditar()) return;
   const t = tareasTR.find(x => x.id === id);
   if (!t) return;
-  editandoTR = Object.assign({}, t);
+  editandoTR = copiaDe(t);
+  baseTR = copiaDe(t);
   borrarPendienteTR = '';
   renderTR();
 }
 
 function nuevaTR(){
-  if (editandoTR) return;
+  if (editandoTR || !puedeEditar()) return;
+  baseTR = null;
   editandoTR = { id: '', titulo: '', texto: '', dias: 'L M X J V S D', quien: '', link: '' };
   renderTR();
   const f = document.getElementById('trEdicion');
   if (f){ f.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.getElementById('trTitulo').focus(); }
+}
+
+/* Cualquier cambio en el formulario: se anota en el borrador, sin redibujar */
+function cambioTR(){
+  if (!editandoTR || !document.getElementById('trEdicion')) return;   // el formulario ya se cerró (eventos que llegan tarde)
+  Object.assign(editandoTR, leerFormTR());
+  sinGuardarTR = true;
 }
 
 async function guardarTR(){
@@ -213,42 +237,44 @@ async function guardarTR(){
   const btn = document.getElementById('trGuardar');
   btn.disabled = true;
   btn.textContent = 'Guardando…';
-  const res = await llamarAdmin('guardarTarea', datos).catch(() => ({ ok: false, error: 'Sin conexión' }));
+  const res = await llamarAdmin('guardarTarea', Object.assign({}, datos, { base: baseTR }))
+    .catch(() => ({ ok: false, error: 'Sin conexión' }));
   if (!res.ok){
     btn.disabled = false;
     btn.textContent = 'Guardar';
-    avisoTR('mal', '⚠️ No se guardó: ' + escaparHTML(res.error || 'error') + '. Los cambios siguen en pantalla.');
+    avisoTR('mal', errorAdmin(res));
     return;
   }
-  const guardado = Object.assign({}, datos, { id: res.datos.id, actualizado: res.datos.actualizado });
-  const i = tareasTR.findIndex(t => t.id === guardado.id);
-  if (i >= 0) tareasTR[i] = Object.assign({}, tareasTR[i], guardado); else tareasTR.push(guardado);
-  guardarCacheTR();
-  editandoTR = null;
-  avisoTR('ok', '✓ Guardado. Ya lo ve todo el equipo.');
-  renderTR();
+  ponerDatosTR(res.datos.fresco.tareas);
+  avisoTR('ok', res.datos.ensayo ? '✓ Ensayo: todo bien (no se guardó nada).' : '✓ Guardado. Ya lo ve todo el equipo.');
 }
 
 function descartarTR(){
-  editandoTR = null;
+  editandoTR = null; baseTR = null; sinGuardarTR = false;
   borrarPendienteTR = '';
   avisoTR('', '');
   renderTR();
 }
 
+/* Borrar pide dos toques: el primero solo cambia el texto del botón (no se redibuja el formulario) */
 async function borrarTR(id){
+  const btn = document.getElementById('trBorrar');
   if (borrarPendienteTR !== id){
-    Object.assign(editandoTR, leerFormTR());
-    borrarPendienteTR = id; renderTR(); return;
+    borrarPendienteTR = id;
+    btn.classList.add('seguro');
+    btn.textContent = '¿Seguro? Tocá de nuevo para borrar';
+    return;
   }
   borrarPendienteTR = '';
-  const res = await llamarAdmin('borrarTarea', { id: id }).catch(() => ({ ok: false, error: 'Sin conexión' }));
-  if (!res.ok){ avisoTR('mal', '⚠️ No se borró: ' + escaparHTML(res.error || 'error') + '.'); renderTR(); return; }
-  tareasTR = tareasTR.filter(t => t.id !== id);
-  guardarCacheTR();
-  editandoTR = null;
-  avisoTR('ok', '✓ Tarea borrada (queda guardada en la planilla, por las dudas).');
-  renderTR();
+  btn.disabled = true;
+  const res = await llamarAdmin('borrarTarea', { id: id, base: baseTR }).catch(() => ({ ok: false, error: 'Sin conexión' }));
+  if (!res.ok){
+    btn.disabled = false; btn.classList.remove('seguro'); btn.textContent = 'Borrar';
+    avisoTR('mal', errorAdmin(res, 'borró'));
+    return;
+  }
+  ponerDatosTR(res.datos.fresco.tareas);
+  avisoTR('ok', res.datos.ensayo ? '✓ Ensayo: todo bien (no se borró nada).' : '✓ Tarea borrada (queda guardada en la planilla, por las dudas).');
 }
 
 
@@ -275,8 +301,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (document.getElementById('homeTareas')){ cargarTR(renderHomeTR); return; }
   if (!document.getElementById('trLista')) return;
   const clave = tomarClaveDeURL();
-  if (clave) iniciarAdminTR(clave);
+  if (clave){ datosAdminListos(false); await iniciarAdminTR(clave); }
   await cargarTR(renderTR);
 });
 
-window.addEventListener('beforeunload', e => { if (editandoTR){ e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (sinGuardarTR){ e.preventDefault(); e.returnValue = ''; } });

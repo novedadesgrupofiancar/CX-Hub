@@ -12,7 +12,7 @@
 
 const HUB = {
 
-  version: '1.20.7',
+  version: '1.21.0',
   actualizado: '17/12/2026',
 
   /* Saludo de la home. Cambia solo según la hora: "¡Buen día, equipo!",
@@ -243,12 +243,37 @@ function abrirLoginAdmin(){
 }
 
 async function llamarAdmin(action, datos){
+  datos = datos || {};
+  if (window.HUB_ENSAYO) datos = Object.assign({}, datos, { ensayo: true });   // solo lo prende la prueba automática: el servidor controla todo pero no escribe
   const r = await fetch(HUB.api, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // sin preflight de CORS, igual que el Dashboard
-    body: JSON.stringify({ action: action, clave: claveAdmin, datos: datos || {} })
+    body: JSON.stringify({ action: action, clave: claveAdmin, datos: datos })
   });
   return r.json();
+}
+
+/* ---- Edición en modo admin: reglas comunes de TODAS las secciones ----
+   (Internos, Tareas, Recalls, Procedimientos y Cambios recientes; el servidor las controla en Edicion.js)
+   1. Se edita SOLO con datos frescos del servidor: leerAdmin('internos' | 'tareas' | ...).
+      Mientras no llegan, los botones marcados con data-editar quedan apagados y puedeEditar() da false.
+   2. Al empezar a editar se guarda una copia "base" (copiaDe). Cada guardado o borrado la manda:
+      si alguien cambió eso en el medio, el servidor NO guarda y avisa (nunca se pisa un cambio en silencio).
+   3. Mientras se edita NO se redibuja nada: cada cambio actualiza el borrador y solo el elemento tocado.
+   4. Cada guardado o borrado devuelve "fresco" (la sección recién leída) y la página se rearma con eso. */
+let datosFrescosAdmin = false;
+function copiaDe(o){ return JSON.parse(JSON.stringify(o)); }
+function leerAdmin(que){ return llamarAdmin('leerAdmin', { que: que }); }
+function puedeEditar(){ return !!claveAdmin && datosFrescosAdmin; }
+function datosAdminListos(listos){
+  datosFrescosAdmin = !!listos;
+  document.body.classList.toggle('admin-cargando', !!claveAdmin && !listos);
+}
+function errorAdmin(res, que){
+  const e = escaparHTML(String((res && res.error) || 'error').replace(/\.$/, ''));
+  if (res && res.codigo === 'CONFLICTO')
+    return '⚠️ ' + e + '. Tus cambios siguen en pantalla: copiá lo que necesites y <a href="#" onclick="location.reload();return false">recargá la página</a> para ver lo último.';
+  return '⚠️ No se ' + (que || 'guardó') + ': ' + e + '.';
 }
 
 /* ---- Ícono de la pestaña del navegador ----
