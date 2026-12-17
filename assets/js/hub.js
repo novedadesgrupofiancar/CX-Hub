@@ -12,8 +12,8 @@
 
 const HUB = {
 
-  version: '1.20.5',
-  actualizado: '11/12/2026',
+  version: '1.20.6',
+  actualizado: '17/12/2026',
 
   /* Saludo de la home. Cambia solo según la hora: "¡Buen día, equipo!",
      "¡Buenas tardes, equipo!", "¡Buenas noches, equipo!".

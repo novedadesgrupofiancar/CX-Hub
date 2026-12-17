@@ -8,7 +8,7 @@ Lo más nuevo va arriba en cada sección. Fechas en formato AAAA-MM-DD.
 
 ## Estado actual
 
-- **Versión publicada:** 1.20.5 (2026-12-11)
+- **Versión publicada:** 1.20.6 (2026-12-17)
 - **Secciones activas:** Inicio, Tareas de la semana, Dashboard, Productos y Modelos, Taller y Postventa, Recalls activos, Guiones,
   Escalamientos, Sucursales, Internos, Procedimientos, Cambios recientes, Buscar (buscador de la home).
 - **Secciones sin construir (gris en el menú):** Promociones, Agendamientos, FAQ, CRM y Tipificaciones.
@@ -102,6 +102,7 @@ Lo más nuevo va arriba en cada sección. Fechas en formato AAAA-MM-DD.
 
 ## Historial de versiones
 
+- **1.20.6 (2026-12-17)** — Internos (admin): arreglo. Al tipear la primera letra en un campo se redibujaba la tabla, el cursor se salía y se perdía el resto (se guardaba solo esa letra). Ahora solo se redibuja al cambiar días, "¿se da el celular?", agregar o quitar.
 - **1.20.5 (2026-12-11)** — Taller: tarjeta "Talleres de chapa y pintura" (JAC Auto, JAC Camiones, Geely y Lynk & Co); la fila de enlaces pasa a una columna en celular.
 - **1.20.4 (2026-12-03)** — Escalamientos: Gestoría Chevrolet pasa a las tres gestoras de Chevrolet (backend @17).
 - **1.20.3 (2026-11-27)** — Escalamientos: Garantías pasa a Mariana Alonso con copia al gerente de asistencia técnica (cc por área en el backend, @16).

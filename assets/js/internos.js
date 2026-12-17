@@ -202,8 +202,8 @@ function renderEdicionIN(){
     <div class="in-acciones">
       <button type="button" class="cr-btn-sec" onclick="agregarIN()">＋ Agregar persona</button>
       <button type="button" class="cr-btn" id="inGuardar" onclick="guardarIN()">Guardar cambios</button>
-      <button type="button" class="cr-btn-sec" onclick="descartarIN()" ${sinGuardarIN ? '' : 'hidden'}>Descartar cambios</button>
-      <span class="in-sin-guardar">${sinGuardarIN ? '● Hay cambios sin guardar' : ''}</span>
+      <button type="button" class="cr-btn-sec" id="inDescartar" onclick="descartarIN()" ${sinGuardarIN ? '' : 'hidden'}>Descartar cambios</button>
+      <span class="in-sin-guardar" id="inSinGuardar">${sinGuardarIN ? '● Hay cambios sin guardar' : ''}</span>
     </div>`;
 }
 
@@ -212,10 +212,13 @@ function botonesDiasIN(i, campo, valor, clase){
     `<button type="button" class="${tieneDia(valor, d) ? 'on' : ''}" onclick="alternarDiaIN(${i},'${campo}','${d}')">${d}</button>`).join('')}</div>`;
 }
 
+/* Al escribir en un campo NO se redibuja la tabla (si no, el cursor se sale del campo
+   y se pierde lo que se sigue tipeando). Solo se avisa que hay cambios sin guardar. */
 function marcarCambioIN(redibujar){
-  const antes = sinGuardarIN;
   sinGuardarIN = true;
-  if (redibujar || !antes) renderEdicionIN();
+  if (redibujar) return renderEdicionIN();
+  const d = document.getElementById('inDescartar'); if (d) d.hidden = false;
+  const t = document.getElementById('inSinGuardar'); if (t) t.textContent = '● Hay cambios sin guardar';
 }
 function editarIN(i, campo, valor){ edicionIN.personas[i][campo] = valor; marcarCambioIN(campo === 'uso'); }
 function editarSucIN(valor){ edicionIN.tel = valor; marcarCambioIN(false); }
